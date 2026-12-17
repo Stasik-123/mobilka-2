@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FILES — Файловый менеджер</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; }
+    :root {
+      --bg:#0f172a;
+      --surface:#1e293b;
+      --surface-2:#334155;
+      --primary:#2563eb;
+      --primary-light:#3b82f6;
+      --text:#f1f5f9;
+      --text-secondary:#94a3b8;
+      --border:#334155;
+      --shadow:0 12px 30px -10px rgba(0,0,0,.5);
+      --radius:20px;
+      --radius-sm:14px;
+      --transition:all .2s ease;
+    }
+    body {
+      background:var(--bg);
+      color:var(--text);
+      line-height:1.5;
+      padding:0 0 86px;
+      min-height:100vh;
+    }
+    .app-container {
+      max-width:1100px;
+      margin:0 auto;
+      padding:16px 16px 24px;
+    }
+
+    /* Header */
+    .app-header {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:20px;
+    }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-icon {
+      width:44px; height:44px; border-radius:14px;
+      background:linear-gradient(135deg,var(--primary),var(--primary-light));
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.4rem; color:#fff;
+      box-shadow:0 8px 20px -6px rgba(37,99,235,.5);
+    }
+    .brand h1 { font-size:1.5rem; font-weight:700; letter-spacing:-.02em; }
+    .brand p { font-size:.8rem; color:var(--text-secondary); }
+
+    .storage-pill {
+      display:flex; flex-direction:column; gap:4px;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:8px 14px;
+      min-width:160px;
+    }
+    .storage-pill span { font-size:.72rem; color:var(--text-secondary); }
+    .storage-bar {
+      height:6px; background:var(--surface-2); border-radius:99px; overflow:hidden;
+    }
+    .storage-bar i {
+      display:block; height:100%; width:0%;
+      background:linear-gradient(90deg,var(--primary),var(--primary-light));
+      border-radius:99px;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;
+    }
+    .search-box {
+      flex:1; min-width:180px;
+      display:flex; align-items:center; gap:10px;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:40px;
+      padding:10px 16px;
+    }
+    .search-box i { color:var(--text-secondary); }
+    .search-box input {
+      flex:1; background:transparent; border:none; outline:none;
+      color:var(--text); font-size:.95rem;
+    }
+    .search-box input::placeholder { color:var(--text-secondary); }
+
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      background:var(--primary); color:#fff;
+      border:none; padding:11px 18px;
+      border-radius:40px; font-weight:600; font-size:.9rem;
+      cursor:pointer; transition:var(--transition);
+      box-shadow:0 6px 16px -6px rgba(37,99,235,.5);
+      text-decoration:none;
+    }
+    .btn:hover { background:var(--primary-light); transform:translateY(-1px); }
+    .btn-outline {
+      background:var(--surface); color:var(--text);
+      border:1px solid var(--border); box-shadow:none;
+    }
+    .btn-outline:hover { background:var(--surface-2); }
+    .btn-danger { background:#dc2626; box-shadow:none; }
+    .btn-sm { padding:8px 14px; font-size:.82rem; }
+
+    /* Breadcrumbs */
+    .breadcrumbs {
+      display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+      font-size:.85rem; color:var(--text-secondary);
+      margin-bottom:12px;
+    }
+    .breadcrumbs button {
+      background:transparent; border:none; color:var(--primary-light);
+      cursor:pointer; font-size:.85rem; font-weight:500;
+    }
+    .breadcrumbs span.sep { opacity:.4; }
+
+    /* File list */
+    .file-list {
+      display:flex; flex-direction:column; gap:8px;
+    }
+    .file-row {
+      display:flex; align-items:center; gap:12px;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:var(--radius-sm);
+      padding:12px 14px;
+      transition:var(--transition);
+      cursor:pointer;
+    }
+    .file-row:hover { border-color:var(--primary); background:#223047; }
+    .file-icon {
+      width:42px; height:42px; border-radius:12px;
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.15rem; flex-shrink:0;
+    }
+    .file-icon.folder { background:#1e40af33; color:#60a5fa; }
+    .file-icon.image { background:#16653433; color:#4ade80; }
+    .file-icon.video { background:#7c2d1233; color:#fb923c; }
+    .file-icon.audio { background:#6b21a833; color:#c084fc; }
+    .file-icon.doc { background:#854d0e33; color:#facc15; }
+    .file-icon.archive { background:#47556933; color:#cbd5e1; }
+    .file-icon.other { background:#33415533; color:#94a3b8; }
+
+    .file-info { flex:1; min-width:0; }
+    .file-name {
+      font-size:.95rem; font-weight:500;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .file-meta {
+      font-size:.75rem; color:var(--text-secondary); margin-top:2px;
+      display:flex; gap:10px; flex-wrap:wrap;
+    }
+
+    .file-actions {
+      display:flex; gap:6px; flex-shrink:0;
+    }
+    .icon-btn {
+      width:36px; height:36px; border-radius:10px;
+      background:transparent; border:1px solid transparent;
+      color:var(--text-secondary); cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+      transition:var(--transition);
+    }
+    .icon-btn:hover { background:var(--surface-2); color:var(--text); border-color:var(--border); }
+    .icon-btn.danger:hover { color:#f87171; }
+
+    .empty-state {
+      text-align:center; padding:48px 16px;
+      background:var(--surface);
+      border:1px dashed var(--border);
+      border-radius:var(--radius);
+      color:var(--text-secondary);
+    }
+    .empty-state i { font-size:2.4rem; margin-bottom:12px; display:block; opacity:.6; }
+    .empty-state h3 { color:var(--text); margin-bottom:6px; font-size:1.1rem; }
+    .empty-state p { font-size:.88rem; }
+
+    /* Modal */
+    .modal-backdrop {
+      position:fixed; inset:0; background:rgba(2,6,23,.75);
+      display:none; align-items:center; justify-content:center;
+      padding:20px; z-index:200;
+    }
+    .modal-backdrop.open { display:flex; }
+    .modal {
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      padding:24px;
+      width:100%; max-width:400px;
+      box-shadow:var(--shadow);
+    }
+    .modal h3 { font-size:1.15rem; margin-bottom:12px; }
+    .modal input {
+      width:100%; padding:12px 14px;
+      border-radius:12px; border:1px solid var(--border);
+      background:var(--bg); color:var(--text);
+      font-size:.95rem; outline:none; margin-bottom:16px;
+    }
+    .modal input:focus { border-color:var(--primary); }
+    .modal-actions { display:flex; gap:10px; justify-content:flex-end; }
+
+    /* Preview */
+    .preview-modal .modal { max-width:720px; }
+    .preview-content {
+      margin-bottom:16px; border-radius:14px; overflow:hidden;
+      background:#0b1220; display:flex; align-items:center; justify-content:center;
+      max-height:60vh;
+    }
+    .preview-content img, .preview-content video {
+      max-width:100%; max-height:60vh; object-fit:contain;
+    }
+    .preview-content audio { width:100%; padding:16px; }
+
+    /* Bottom nav (mobile only) */
+    .bottom-nav {
+      display:none; position:fixed; bottom:0; left:0; right:0;
+      background:var(--surface);
+      border-top:1px solid var(--border);
+      padding:8px 12px;
+      justify-content:space-around;
+      z-index:100;
+    }
+    .bottom-nav-item {
+      display:flex; flex-direction:column; align-items:center; gap:4px;
+      font-size:.68rem; color:var(--text-secondary);
+      background:transparent; border:none; cursor:pointer;
+    }
+    .bottom-nav-item i { font-size:1.25rem; }
+    .bottom-nav-item.active { color:var(--primary-light); }
+
+    @media (max-width:600px) {
+      .bottom-nav { display:flex; }
+      .storage-pill { display:none; }
+      .brand h1 { font-size:1.25rem; }
+      .file-row { padding:10px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon"><i class="fas fa-folder-open"></i></div>
+        <div>
+          <h1>FILES</h1>
+          <p>Файловый менеджер</p>
+        </div>
+      </div>
+      <div class="storage-pill" id="storagePill">
+        <span id="storageText">0 файлов · 0 Б</span>
+        <div class="storage-bar"><i id="storageBarFill"></i></div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <i class="fas fa-search"></i>
+        <input type="text" id="searchInput" placeholder="Поиск файлов и папок...">
+      </div>
+      <button class="btn btn-outline" id="backBtn" title="Назад"><i class="fas fa-arrow-left"></i></button>
+      <button class="btn btn-outline" id="sortBtn" title="Сортировка"><i class="fas fa-sort"></i> <span id="sortLabel">Имя</span></button>
+      <button class="btn" id="newFolderBtn"><i class="fas fa-folder-plus"></i> Папка</button>
+      <button class="btn" id="addFileBtn"><i class="fas fa-upload"></i> Файл</button>
+      <input type="file" id="fileInput" multiple hidden>
+    </div>
+
+    <div class="breadcrumbs" id="breadcrumbs"></div>
+
+    <div id="fileList" class="file-list"></div>
+  </div>
+
+  <!-- Modal: create folder -->
+  <div class="modal-backdrop" id="folderModal">
+    <div class="modal">
+      <h3>Новая папка</h3>
+      <input type="text" id="folderNameInput" placeholder="Название папки">
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="cancelFolderBtn">Отмена</button>
+        <button class="btn" id="createFolderBtn">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: preview -->
+  <div class="modal-backdrop preview-modal" id="previewModal">
+    <div class="modal">
+      <h3 id="previewTitle">Предпросмотр</h3>
+      <div class="preview-content" id="previewContent"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="closePreviewBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="bottom-nav-item active"><i class="fas fa-folder"></i> Файлы</button>
+    <button class="bottom-nav-item" id="navNewFolder"><i class="fas fa-folder-plus"></i> Папка</button>
+    <button class="bottom-nav-item" id="navAddFile"><i class="fas fa-upload"></i> Загрузить</button>
+    <button class="bottom-nav-item" id="navSearch"><i class="fas fa-search"></i> Поиск</button>
+  </nav>
+
+  <script>
+    (function() {
+      const STORAGE_KEY = 'files_state_v1';
+
+      // Files structure:
+      // { name, type: 'folder'|'file', kind: 'image'|'video'|'audio'|'doc'|'archive'|'other'|'folder', size, date, url?, children? }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return {
+          tree: [
+            {
+              name: 'Фото', type: 'folder', kind: 'folder',
+              children: [
+                { name: 'IMG_001.jpg', type: 'file', kind: 'image', size: 245000, date: Date.now() - 86400000 },
+                { name: 'IMG_002.jpg', type: 'file', kind: 'image', size: 312000, date: Date.now() - 172800000 }
+              ]
+            },
+            {
+              name: 'Документы', type: 'folder', kind: 'folder',
+              children: [
+                { name: 'Отчёт.pdf', type: 'file', kind: 'doc', size: 540000, date: Date.now() - 259200000 },
+                { name: 'Заметки.txt', type: 'file', kind: 'doc', size: 1200, date: Date.now() - 300000000 }
+              ]
+            },
+            {
+              name: 'Видео', type: 'folder', kind: 'folder', children: []
+            },
+            { name: 'Музыка.mp3', type: 'file', kind: 'audio', size: 4200000, date: Date.now() - 400000000 }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let currentPath = []; // array of indices
+      let sortMode = 'name';
+      let searchQuery = '';
+      let previewUrls = {}; // id -> objectURL
+
+      function saveState() {
+        // Strip temporary object URLs before saving
+        const clone = JSON.parse(JSON.stringify(state, (key, val) => {
+          if (key === 'url') return undefined;
+          return val;
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+      }
+
+      function getCurrentFolder() {
+        let folder = { children: state.tree };
+        for (const idx of currentPath) {
+          folder = folder.children[idx];
+        }
+        return folder;
+      }
+
+      function formatSize(bytes) {
+        if (bytes === 0) return '0 Б';
+        const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        return (bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + units[i];
+      }
+
+      function formatDate(ts) {
+        const d = new Date(ts);
+        return d.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric' });
+      }
+
+      function kindFromName(name) {
+        const ext = name.split('.').pop().toLowerCase();
+        if (['jpg','jpeg','png','gif','webp','svg','bmp'].includes(ext)) return 'image';
+        if (['mp4','mov','avi','mkv','webm'].includes(ext)) return 'video';
+        if (['mp3','wav','ogg','flac','m4a'].includes(ext)) return 'audio';
+        if (['pdf','doc','docx','txt','xls','xlsx','ppt','pptx'].includes(ext)) return 'doc';
+        if (['zip','rar','7z','tar','gz'].includes(ext)) return 'archive';
+        return 'other';
+      }
+
+      function iconClass(kind) {
+        switch (kind) {
+          case 'folder': return 'fa-folder';
+          case 'image': return 'fa-image';
+          case 'video': return 'fa-video';
+          case 'audio': return 'fa-music';
+          case 'doc': return 'fa-file-lines';
+          case 'archive': return 'fa-file-zipper';
+          default: return 'fa-file';
+        }
+      }
+
+      function renderBreadcrumbs() {
+        const bc = document.getElementById('breadcrumbs');
+        bc.innerHTML = '';
+        const rootBtn = document.createElement('button');
+        rootBtn.textContent = 'Главная';
+        rootBtn.addEventListener('click', () => { currentPath = []; render(); });
+        bc.appendChild(rootBtn);
+
+        let folder = { children: state.tree };
+        currentPath.forEach((idx, i) => {
+          folder = folder.children[idx];
+          const sep = document.createElement('span');
+          sep.className = 'sep';
+          sep.textContent = '/';
+          bc.appendChild(sep);
+          const btn = document.createElement('button');
+          btn.textContent = folder.name;
+          btn.addEventListener('click', () => { currentPath = currentPath.slice(0, i + 1); render(); });
+          bc.appendChild(btn);
+        });
+      }
+
+      function render() {
+        renderBreadcrumbs();
+        const listEl = document.getElementById('fileList');
+        const folder = getCurrentFolder();
+        let items = [...(folder.children || [])];
+
+        if (searchQuery.trim()) {
+          const q = searchQuery.trim().toLowerCase();
+          items = items.filter(it => it.name.toLowerCase().includes(q));
+        }
+
+        // Sort
+        items.sort((a, b) => {
+          if (a.type === 'folder' && b.type !== 'folder') return -1;
+          if (a.type !== 'folder' && b.type === 'folder') return 1;
+          if (sortMode === 'name') return a.name.localeCompare(b.name);
+          if (sortMode === 'size') return (b.size || 0) - (a.size || 0);
+          if (sortMode === 'date') return (b.date || 0) - (a.date || 0);
+          return 0;
+        });
+
+        listEl.innerHTML = '';
+        if (!items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.innerHTML = `
+            <i class="fas fa-folder-open"></i>
+            <h3>${searchQuery ? 'Ничего не найдено' : 'Папка пуста'}</h3>
+            <p>${searchQuery ? 'Попробуйте изменить запрос' : 'Загрузите файлы или создайте новую папку'}</p>
+          `;
+          listEl.appendChild(empty);
+          updateStorageInfo();
+          return;
+        }
+
+        items.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'file-row';
+          row.innerHTML = `
+            <div class="file-icon ${item.kind}"><i class="fas ${iconClass(item.kind)}"></i></div>
+            <div class="file-info">
+              <div class="file-name">${escapeHtml(item.name)}</div>
+              <div class="file-meta">
+                <span>${item.type === 'folder' ? 'Папка' : formatSize(item.size || 0)}</span>
+                ${item.date ? `<span>${formatDate(item.date)}</span>` : ''}
+              </div>
+            </div>
+            <div class="file-actions"></div>
+          `;
+
+          const actions = row.querySelector('.file-actions');
+
+          if (item.type === 'file') {
+            const openBtn = document.createElement('button');
+            openBtn.className = 'icon-btn';
+            openBtn.title = 'Открыть / предпросмотр';
+            openBtn.innerHTML = '<i class="fas fa-eye"></i>';
+            openBtn.addEventListener('click', (e) => { e.stopPropagation(); openPreview(item); });
+            actions.appendChild(openBtn);
+
+            const downloadBtn = document.createElement('button');
+            downloadBtn.className = 'icon-btn';
+            downloadBtn.title = 'Скачать';
+            downloadBtn.innerHTML = '<i class="fas fa-download"></i>';
+            downloadBtn.addEventListener('click', (e) => { e.stopPropagation(); downloadItem(item); });
+            actions.appendChild(downloadBtn);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'icon-btn danger';
+          delBtn.title = 'Удалить';
+          delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (confirm(`Удалить «${item.name}»?`)) {
+              const idx = folder.children.indexOf(item);
+              if (idx !== -1) folder.children.splice(idx, 1);
+              saveState();
+              render();
+            }
+          });
+          actions.appendChild(delBtn);
+
+          row.addEventListener('click', () => {
+            if (item.type === 'folder') {
+              const idx = folder.children.indexOf(item);
+              if (idx !== -1) {
+                currentPath.push(idx);
+                searchQuery = '';
+                document.getElementById('searchInput').value = '';
+                render();
+              }
+            } else {
+              openPreview(item);
+            }
+          });
+
+          listEl.appendChild(row);
+        });
+
+        updateStorageInfo();
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, m => ({
+          '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[m]));
+      }
+
+      function updateStorageInfo() {
+        let count = 0, totalSize = 0;
+        function traverse(items) {
+          items.forEach(it => {
+            if (it.type === 'folder') traverse(it.children || []);
+            else { count++; totalSize += it.size || 0; }
+          });
+        }
+        traverse(state.tree);
+        document.getElementById('storageText').textContent = `${count} файлов · ${formatSize(totalSize)}`;
+        // fake progress: max 1 GB
+        const pct = Math.min(100, (totalSize / (1024 * 1024 * 1024)) * 100);
+        document.getElementById('storageBarFill').style.width = pct + '%';
+      }
+
+      // --- Sorting ---
+      document.getElementById('sortBtn').addEventListener('click', () => {
+        if (sortMode === 'name') sortMode = 'size';
+        else if (sortMode === 'size') sortMode = 'date';
+        else sortMode = 'name';
+        document.getElementById('sortLabel').textContent = sortMode === 'name' ? 'Имя' : sortMode === 'size' ? 'Размер' : 'Дата';
+        render();
+      });
+
+      // --- Back ---
+      document.getElementById('backBtn').addEventListener('click', () => {
+        if (currentPath.length) { currentPath.pop(); render(); }
+      });
+
+      // --- Search ---
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        render();
+      });
+
+      // --- New folder modal ---
+      const folderModal = document.getElementById('folderModal');
+      const folderNameInput = document.getElementById('folderNameInput');
+      document.getElementById('newFolderBtn').addEventListener('click', () => {
+        folderNameInput.value = '';
+        folderModal.classList.add('open');
+        setTimeout(() => folderNameInput.focus(), 50);
+      });
+      document.getElementById('cancelFolderBtn').addEventListener('click', () => folderModal.classList.remove('open'));
+      document.getElementById('createFolderBtn').addEventListener('click', () => {
+        const name = folderNameInput.value.trim();
+        if (!name) return;
+        const folder = getCurrentFolder();
+        folder.children = folder.children || [];
+        folder.children.push({ name, type:'folder', kind:'folder', children:[], date: Date.now() });
+        saveState();
+        folderModal.classList.remove('open');
+        render();
+      });
+
+      // --- Add files ---
+      const fileInput = document.getElementById('fileInput');
+      function triggerFileAdd() { fileInput.click(); }
+      document.getElementById('addFileBtn').addEventListener('click', triggerFileAdd);
+      document.getElementById('navAddFile').addEventListener('click', triggerFileAdd);
+      document.getElementById('navNewFolder').addEventListener('click', () => {
+        folderNameInput.value = '';
+        folderModal.classList.add('open');
+        setTimeout(() => folderNameInput.focus(), 50);
+      });
+      document.getElementById('navSearch').addEventListener('click', () => {
+        document.getElementById('searchInput').focus();
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files);
+        const folder = getCurrentFolder();
+        folder.children = folder.children || [];
+        files.forEach(file => {
+          const kind = kindFromName(file.name);
+          const url = URL.createObjectURL(file);
+          const item = {
+            name: file.name,
+            type: 'file',
+            kind,
+            size: file.size,
+            date: Date.now(),
+            url
+          };
+          previewUrls[file.name] = url;
+          folder.children.push(item);
+        });
+        saveState();
+        render();
+        fileInput.value = '';
+      });
+
+      // --- Preview ---
+      const previewModal = document.getElementById('previewModal');
+      const previewContent = document.getElementById('previewContent');
+      const previewTitle = document.getElementById('previewTitle');
+
+      function openPreview(item) {
+        previewTitle.textContent = item.name;
+        previewContent.innerHTML = '';
+
+        if (item.kind === 'image') {
+          const img = document.createElement('img');
+          img.src = item.url || '';
+          img.alt = item.name;
+          previewContent.appendChild(img);
+          if (!item.url) {
+            const note = document.createElement('p');
+            note.style.padding = '24px';
+            note.style.color = '#94a3b8';
+            note.style.fontSize = '.9rem';
+            note.textContent = 'Предпросмотр недоступен для сохранённых файлов (URL не сохраняется в localStorage).';
+            previewContent.appendChild(note);
+          }
+        } else if (item.kind === 'video') {
+          const video = document.createElement('video');
+          video.src = item.url || '';
+          video.controls = true;
+          previewContent.appendChild(video);
+        } else if (item.kind === 'audio') {
+          const audio = document.createElement('audio');
+          audio.src = item.url || '';
+          audio.controls = true;
+          previewContent.appendChild(audio);
+        } else {
+          const note = document.createElement('p');
+          note.style.padding = '32px';
+          note.style.color = '#94a3b8';
+          note.textContent = 'Предпросмотр для этого типа файлов не поддерживается';
+          previewContent.appendChild(note);
+        }
+
+        previewModal.classList.add('open');
+      }
+
+      document.getElementById('closePreviewBtn').addEventListener('click', () => {
+        previewModal.classList.remove('open');
+        previewContent.innerHTML = '';
+      });
+      previewModal.addEventListener('click', (e) => {
+        if (e.target === previewModal) {
+          previewModal.classList.remove('open');
+          previewContent.innerHTML = '';
+        }
+      });
+
+      function downloadItem(item) {
+        if (!item.url) {
+          alert('Скачивание недоступно: файл был сохранён ранее без содержимого.');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = item.url;
+        a.download = item.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      // --- Init ---
+      render();
+    })();
+
+    // Service worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>
